@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PHENO SAND — Falling Sand & VFX Physics Engine</title>
+  <style>
+    :root {
+      --bg: #07090e;
+      --surface: #0e121a;
+      --border: #1e2636;
+      --text: #e6edf3;
+      --muted: #7d8590;
+      --cyan: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      user-select: none;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 850px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Header */
+    header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .brand h1 {
+      font-size: 1.05rem;
+      color: #fff;
+      letter-spacing: 1px;
+    }
+
+    .brand span {
+      font-size: 0.72rem;
+      color: var(--muted);
+      display: block;
+      margin-top: 2px;
+    }
+
+    .btn {
+      background: #161b22;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      border-radius: 6px;
+      font-size: 0.74rem;
+      cursor: pointer;
+      font-weight: 600;
+      transition: 0.12s;
+    }
+
+    .btn:hover {
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    /* Game Canvas Viewport */
+    .viewport {
+      position: relative;
+      background: #000;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      aspect-ratio: 4 / 3;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+
+    /* UI Overlay: Material Picker & Size */
+    .control-hud {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      font-weight: bold;
+    }
+
+    /* Materials Grid */
+    .materials {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+      gap: 6px;
+      width: 100%;
+    }
+
+    .mat-btn {
+      padding: 8px 4px;
+      border-radius: 6px;
+      font-size: 0.74rem;
+      font-weight: bold;
+      border: 1px solid var(--border);
+      background: #161b22;
+      color: var(--text);
+      cursor: pointer;
+      transition: 0.1s;
+      text-align: center;
+    }
+
+    .mat-btn:hover { border-color: var(--cyan); }
+    .mat-btn.active { border-color: #fff; box-shadow: 0 0 8px rgba(255,255,255,0.15); }
+
+    /* Colors and states for buttons */
+    .mat-btn[data-mat="sand"].active { background: #e0ae62; color: #000; }
+    .mat-btn[data-mat="water"].active { background: #3b82f6; color: #fff; }
+    .mat-btn[data-mat="fire"].active { background: #ef4444; color: #fff; }
+    .mat-btn[data-mat="lava"].active { background: #f97316; color: #fff; }
+    .mat-btn[data-mat="acid"].active { background: #84cc16; color: #000; }
+    .mat-btn[data-mat="gunpowder"].active { background: #52525b; color: #fff; }
+    .mat-btn[data-mat="wall"].active { background: #71717a; color: #fff; }
+    .mat-btn[data-mat="eraser"].active { background: #e11d48; color: #fff; }
+
+    /* Size selector */
+    .brush-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .size-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: #161b22;
+      color: var(--text);
+      cursor: pointer;
+      font-size: 0.72rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .size-btn.active {
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    /* Simulation Stats overlay */
+    .stats-overlay {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(14, 18, 26, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 0.68rem;
+      color: #94a3b8;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      backdrop-filter: blur(4px);
+    }
+
+    .stats-overlay span strong { color: #fff; }
+
+    footer {
+      text-align: center;
+      font-size: 0.74rem;
+      color: var(--muted);
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+    footer strong { color: var(--cyan); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>PHENO SAND // VFX PHYSICS</h1>
+        <span>Pixel Physics Sandbox • Particle Engine • Pheno Studio</span>
+      </div>
+      <div>
+        <button class="btn" onclick="clearCanvas()">RESET</button>
+      </div>
+    </header>
+
+    <div class="viewport">
+      <canvas id="sandCanvas"></canvas>
+      <div class="stats-overlay">
+        <span>Active Particles: <strong id="pCount">0</strong></span>
+        <span>Render Engine: <strong>60 FPS</strong></span>
+        <span>Physics Scale: <strong>160x120</strong></span>
+      </div>
+    </div>
+
+    <div class="control-hud">
+      <div class="row">
+        <span class="label">Choose Material / Element</span>
+        <div class="brush-controls">
+          <span class="label" style="margin-right: 6px;">Brush Size:</span>
+          <button class="size-btn" onclick="setBrush(1)" id="b1">S</button>
+          <button class="size-btn active" onclick="setBrush(3)" id="b3">M</button>
+          <button class="size-btn" onclick="setBrush(6)" id="b6">L</button>
+        </div>
+      </div>
+
+      <div class="materials">
+        <button class="mat-btn active" data-mat="sand" onclick="setMat('sand')">🌾 SAND</button>
+        <button class="mat-btn" data-mat="water" onclick="setMat('water')">💧 WATER</button>
+        <button class="mat-btn" data-mat="fire" onclick="setMat('fire')">🔥 FIRE</button>
+        <button class="mat-btn" data-mat="lava" onclick="setMat('lava')">🌋 LAVA</button>
+        <button class="mat-btn" data-mat="acid" onclick="setMat('acid')">🧪 ACID</button>
+        <button class="mat-btn" data-mat="gunpowder" onclick="setMat('gunpowder')">💣 POWDER</button>
+        <button class="mat-btn" data-mat="wall" onclick="setMat('wall')">🧱 WALL</button>
+        <button class="mat-btn" data-mat="eraser" onclick="setMat('eraser')">🧽 ERASER</button>
+      </div>
+    </div>
+
+    <footer>
+      Click & Drag on Sandbox to simulate physics • Built by <strong>Pheno Studio</strong>
+    </footer>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("sandCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // Grid size (Low res makes it pixel-art and hyper-performing)
+    const WIDTH = 160;
+    const HEIGHT = 120;
+    canvas.width = WIDTH;
+    canvas.height = HEIGHT;
+
+    let grid = Array(WIDTH).fill(null).map(() => Array(HEIGHT).fill(0));
+    let nextGrid = Array(WIDTH).fill(null).map(() => Array(HEIGHT).fill(0));
+
+    // Materials IDs
+    const AIR = 0;
+    const SAND = 1;
+    const WATER = 2;
+    const FIRE = 3;
+    const LAVA = 4;
+    const ACID = 5;
+    const GUNPOWDER = 6;
+    const WALL = 7;
+    const STONE = 8;
+    const SMOKE = 9;
+
+    // Palette Colors
+    const palette = {
+      [AIR]: [0, 0, 0],
+      [SAND]: [224, 174, 98],
+      [WATER]: [59, 130, 246],
+      [FIRE]: [239, 68, 68],
+      [LAVA]: [249, 115, 22],
+      [ACID]: [132, 204, 22],
+      [GUNPOWDER]: [82, 82, 91],
+      [WALL]: [113, 113, 122],
+      [STONE]: [100, 116, 139],
+      [SMOKE]: [40, 40, 40]
+    };
+
+    let activeMat = "sand";
+    let activeMatID = SAND;
+    let brushSize = 3;
+    let isDrawing = false;
+
+    function setMat(type) {
+      activeMat = type;
+      document.querySelectorAll(".mat-btn").forEach(b => b.classList.remove("active"));
+      document.querySelector(`.mat-btn[data-mat="${type}"]`).classList.add("active");
+
+      switch(type) {
+        case "sand": activeMatID = SAND; break;
+        case "water": activeMatID = WATER; break;
+        case "fire": activeMatID = FIRE; break;
+        case "lava": activeMatID = LAVA; break;
+        case "acid": activeMatID = ACID; break;
+        case "gunpowder": activeMatID = GUNPOWDER; break;
+        case "wall": activeMatID = WALL; break;
+        case "eraser": activeMatID = AIR; break;
+      }
+    }
+
+    function setBrush(size) {
+      brushSize = size;
+      document.querySelectorAll(".size-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById(`b${size}`).classList.add("active");
+    }
+
+    function clearCanvas() {
+      grid = Array(WIDTH).fill(null).map(() => Array(HEIGHT).fill(0));
+    }
+
+    // Input handlers
+    function getMousePos(e) {
+      const rect = canvas.getBoundingClientRect();
+      let clientX, clientY;
+      if (e.touches && e.touches.length > 0) {
+        clientX = e.touches[0].clientX;
+        clientY = e.touches[0].clientY;
+      } else {
+        clientX = e.clientX;
+        clientY = e.clientY;
+      }
+      return {
+        x: Math.floor(((clientX - rect.left) / rect.width) * WIDTH),
+        y: Math.floor(((clientY - rect.top) / rect.height) * HEIGHT)
+      };
+    }
+
+    function drawParticles(e) {
+      if (!isDrawing) return;
+      const { x, y } = getMousePos(e);
+      for (let dx = -brushSize; dx <= brushSize; dx++) {
+        for (let dy = -brushSize; dy <= brushSize; dy++) {
+          if (dx * dx + dy * dy <= brushSize * brushSize) {
+            const nx = x + dx;
+            const ny = y + dy;
+            if (nx >= 0 && nx < WIDTH && ny >= 0 && ny < HEIGHT) {
+              if (activeMatID === AIR || grid[nx][ny] !== WALL) {
+                grid[nx][ny] = activeMatID;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    canvas.addEventListener("mousedown", (e) => { isDrawing = true; drawParticles(e); });
+    canvas.addEventListener("mousemove", drawParticles);
+    window.addEventListener("mouseup", () => isDrawing = false);
+
+    canvas.addEventListener("touchstart", (e) => { isDrawing = true; drawParticles(e); e.preventDefault(); }, { passive: false });
+    canvas.addEventListener("touchmove", (e) => { drawParticles(e); e.preventDefault(); }, { passive: false });
+    window.addEventListener("touchend", () => isDrawing = false);
+
+    // Main Physics Logic loop (Runs on every frame)
+    function updatePhysics() {
+      // Clear buffer
+      for (let x = 0; x < WIDTH; x++) {
+        for (let y = 0; y < HEIGHT; y++) {
+          nextGrid[x][y] = grid[x][y];
+        }
+      }
+
+      // Check physics from bottom to top so falls happen correctly
+      for (let y = HEIGHT - 1; y >= 0; y--) {
+        for (let x = 0; x < WIDTH; x++) {
+          const mat = grid[x][y];
+          if (mat === AIR || mat === WALL || mat === STONE) continue;
+
+          // 1. GRAVITY / PHYSICS FOR SAND (FALLING)
+          if (mat === SAND) {
+            if (y < HEIGHT - 1 && grid[x][y+1] === AIR) {
+              nextGrid[x][y] = AIR;
+              nextGrid[x][y+1] = SAND;
+            } else if (y < HEIGHT - 1 && x > 0 && grid[x-1][y+1] === AIR && Math.random() < 0.5) {
+              nextGrid[x][y] = AIR;
+              nextGrid[x-1][y+1] = SAND;
+            } else if (y < HEIGHT - 1 && x < WIDTH - 1 && grid[x+1][y+1] === AIR) {
+              nextGrid[x][y] = AIR;
+              nextGrid[x+1][y+1] = SAND;
+            } else if (y < HEIGHT - 1 && grid[x][y+1] === WATER) { // Sink in water
+              nextGrid[x][y] = WATER;
+              nextGrid[x][y+1] = SAND;
+            }
+          }
+
+          // 2. WATER
+          else if (mat === WATER) {
+            if (y < HEIGHT - 1 && grid[x][y+1] === AIR) {
+              nextGrid[x][y] = AIR;
+              nextGrid[x][y+1] = WATER;
+            } else if (y < HEIGHT - 1 && x > 0 && grid[x-1][y+1] === AIR) {
+              nextGrid[x][y] = AIR;
+              nextGrid[x-1][y+1] = WATER;
+            } else if (y < HEIGHT - 1 && x < WIDTH - 1 && grid[x+1][y+1] === AIR) {
+              nextGrid[x][y] = AIR;
+              nextGrid[x+1][y+1] = WATER;
+            } else if (x > 0 && grid[x-1][y] === AIR && Math.random() < 0.8) { // Left spreading
+              nextGrid[x][y] = AIR;
+              nextGrid[x-1][y] = WATER;
+            } else if (x < WIDTH - 1 && grid[x+1][y] === AIR) { // Right spreading
+              nextGrid[x][y] = AIR;
+              nextGrid[x+1][y] = WATER;
+            }
+          }
+
+          // 3. GUNPOWDER
+          else if (mat === GUNPOWDER) {
+            if (y < HEIGHT - 1 && grid[x][y+1] === AIR) {
+              nextGrid[x][y] = AIR;
+              nextGrid[x][y+1] = GUNPOWDER;
+            } else if (y < HEIGHT - 1 && x > 0 && grid[x-1][y+1] === AIR && Math.random() < 0.3) {
+              nextGrid[x][y] = AIR;
+              nextGrid[x-1][y+1] = GUNPOWDER;
+            } else if (y < HEIGHT - 1 && x < WIDTH - 1 && grid[x+1][y+1] === AIR) {
+              nextGrid[x][y] = AIR;
+              nextGrid[x+1][y+1] = GUNPOWDER;
+            }
+          }
+
+          // 4. LAVA
+          else if (mat === LAVA) {
+            // Falls slower
+            if (y < HEIGHT - 1 && (grid[x][y+1] === AIR || grid[x][y+1] === WATER)) {
+              if (grid[x][y+1] === WATER) { // Lava meets Water -> Obsidian/Stone & smoke
+                nextGrid[x][y] = SMOKE;
+                nextGrid[x][y+1] = STONE;
+              } else {
+                nextGrid[x][y] = AIR;
+                nextGrid[x][y+1] = LAVA;
+              }
+            } else if (y < HEIGHT - 1 && x > 0 && grid[x-1][y+1] === AIR && Math.random() < 0.2) {
+              nextGrid[x][y] = AIR;
+              nextGrid[x-1][y+1] = LAVA;
+            } else if (y < HEIGHT - 1 && x < WIDTH - 1 && grid[x+1][y+1] === AIR) {
+              nextGrid[x][y] = AIR;
+              nextGrid[x+1][y+1] = LAVA;
+            } else if (x > 0 && grid[x-1][y] === AIR && Math.random() < 0.3) {
+              nextGrid[x][y] = AIR;
+              nextGrid[x-1][y] = LAVA;
+            } else if (x < WIDTH - 1 && grid[x+1][y] === AIR) {
+              nextGrid[x][y] = AIR;
+              nextGrid[x+1][y] = LAVA;
+            }
+
+            // Ignite adjacent Powder & burn others
+            for (let dx = -1; dx <= 1; dx++) {
+              for (let dy = -1; dy <= 1; dy++) {
+                const nx = x + dx, ny = y + dy;
+                if (nx >= 0 && nx < WIDTH && ny >= 0 && ny < HEIGHT) {
+                  if (grid[nx][ny] === GUNPOWDER) {
+                    nextGrid[nx][ny] = FIRE;
+                  }
+                }
+              }
+            }
+          }
+
+          // 5. FIRE (Spreads & dissipates)
+          else if (mat === FIRE) {
+            if (Math.random() < 0.15) { // Dissipates to air or smoke
+              nextGrid[x][y] = Math.random() < 0.4 ? SMOKE : AIR;
+            } else {
+              // Drift upwards/sideways
+              let dy = -1;
+              let dx = Math.floor(Math.random() * 3) - 1;
+              let nx = x + dx, ny = y + dy;
+              if (nx >= 0 && nx < WIDTH && ny >= 0 && ny < HEIGHT) {
+                if (grid[nx][ny] === AIR) {
+                  nextGrid[x][y] = AIR;
+                  nextGrid[nx][ny] = FIRE;
+                } else if (grid[nx][ny] === GUNPOWDER) {
+                  nextGrid[nx][ny] = FIRE; // Trigger Explosion
+                } else if (grid[nx][ny] === WATER) {
+                  nextGrid[x][y] = SMOKE; // Extinguished
+                }
+              }
+            }
+          }
+
+          // 6. ACID (Corrosive & Melts particles)
+          else if (mat === ACID) {
+            if (y < HEIGHT - 1 && grid[x][y+1] === AIR) {
+              nextGrid[x][y] = AIR;
+              nextGrid[x][y+1] = ACID;
+            } else if (y < HEIGHT - 1 && grid[x][y+1] !== AIR && grid[x][y+1] !== ACID) { // Corrode downward
+              nextGrid[x][y] = SMOKE;
+              nextGrid[x][y+1] = AIR;
+            } else if (x > 0 && grid[x-1][y] !== AIR && grid[x-1][y] !== ACID && Math.random() < 0.3) { // Left corrosion
+              nextGrid[x][y] = AIR;
+              nextGrid[x-1][y] = AIR;
+            } else if (x < WIDTH - 1 && grid[x+1][y] !== AIR && grid[x+1][y] !== ACID && Math.random() < 0.3) { // Right corrosion
+              nextGrid[x][y] = AIR;
+              nextGrid[x+1][y] = AIR;
+            } else if (x > 0 && grid[x-1][y+1] === AIR) {
+              nextGrid[x][y] = AIR;
+              nextGrid[x-1][y+1] = ACID;
+            } else if (x < WIDTH - 1 && grid[x+1][y+1] === AIR) {
+              nextGrid[x][y] = AIR;
+              nextGrid[x+1][y+1] = ACID;
+            }
+          }
+
+          // 7. SMOKE (Rise up & Fade)
+          else if (mat === SMOKE) {
+            if (Math.random() < 0.08) {
+              nextGrid[x][y] = AIR;
+            } else {
+              let dy = -1;
+              let dx = Math.floor(Math.random() * 3) - 1;
+              let nx = x + dx, ny = y + dy;
+              if (nx >= 0 && nx < WIDTH && ny >= 0 && ny < HEIGHT && grid[nx][ny] === AIR) {
+                nextGrid[x][y] = AIR;
+                nextGrid[nx][ny] = SMOKE;
+              }
+            }
+          }
+        }
+      }
+
+      // Swap grid with buffer
+      for (let x = 0; x < WIDTH; x++) {
+        for (let y = 0; y < HEIGHT; y++) {
+          grid[x][y] = nextGrid[x][y];
+        }
+      }
+    }
+
+    // Canvas Render Loop
+    function render() {
+      updatePhysics();
+
+      const imgData = ctx.createImageData(WIDTH, HEIGHT);
+      const data = imgData.data;
+      let particleCount = 0;
+
+      for (let y = 0; y < HEIGHT; y++) {
+        for (let x = 0; x < WIDTH; x++) {
+          const mat = grid[x][y];
+          const color = palette[mat];
+          const idx = (y * WIDTH + x) * 4;
+
+          data[idx] = color[0];
+          data[idx+1] = color[1];
+          data[idx+2] = color[2];
+          data[idx+3] = mat === AIR ? 0 : 255; // Transparency for empty space
+
+          if (mat !== AIR) particleCount++;
+        }
+      }
+
+      ctx.clearRect(0, 0, WIDTH, HEIGHT);
+      ctx.putImageData(imgData, 0, 0);
+      document.getElementById("pCount").textContent = particleCount;
+
+      requestAnimationFrame(render);
+    }
+
+    // Auto sandbox init state (Preset Wall Border & Lava pour)
+    for (let x = 10; x < WIDTH - 10; x++) {
+      grid[x][HEIGHT - 10] = WALL;
+    }
+    grid[50][HEIGHT - 25] = WALL;
+    grid[110][HEIGHT - 45] = WALL;
+
+    render();
+  </script>
+</body>
+</html>
