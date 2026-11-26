@@ -3,597 +3,435 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PHENO SAND — Falling Sand & VFX Physics Engine</title>
+  <title>PHENO VORTEX — Real-Time VFX & Gravity Engine</title>
   <style>
-    :root {
-      --bg: #07090e;
-      --surface: #0e121a;
-      --border: #1e2636;
-      --text: #e6edf3;
-      --muted: #7d8590;
-      --cyan: #38bdf8;
-    }
-
     * {
-      box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      box-sizing: border-box;
       user-select: none;
+      font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
     }
 
     body {
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 14px;
-    }
-
-    .container {
-      width: 100%;
-      max-width: 850px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    /* Header */
-    header {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px 18px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-
-    .brand h1 {
-      font-size: 1.05rem;
-      color: #fff;
-      letter-spacing: 1px;
-    }
-
-    .brand span {
-      font-size: 0.72rem;
-      color: var(--muted);
-      display: block;
-      margin-top: 2px;
-    }
-
-    .btn {
-      background: #161b22;
-      color: var(--text);
-      border: 1px solid var(--border);
-      padding: 7px 12px;
-      border-radius: 6px;
-      font-size: 0.74rem;
-      cursor: pointer;
-      font-weight: 600;
-      transition: 0.12s;
-    }
-
-    .btn:hover {
-      border-color: var(--cyan);
-      color: var(--cyan);
-    }
-
-    /* Game Canvas Viewport */
-    .viewport {
-      position: relative;
-      background: #000;
-      border: 1px solid var(--border);
-      border-radius: 12px;
+      background: #020307;
+      color: #f8fafc;
       overflow: hidden;
-      aspect-ratio: 4 / 3;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+      width: 100vw;
+      height: 100vh;
     }
 
     canvas {
       display: block;
-      width: 100%;
-      height: 100%;
-      image-rendering: pixelated;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
     }
 
-    /* UI Overlay: Material Picker & Size */
-    .control-hud {
+    /* Floating Top-Left Brand */
+    .hud-top {
+      position: fixed;
+      top: 20px;
+      left: 24px;
+      pointer-events: none;
+      z-index: 10;
+      transition: opacity 0.3s ease;
+    }
+
+    .hud-top h1 {
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 3px;
+      background: linear-gradient(90deg, #ffffff, #38bdf8, #c084fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hud-top p {
+      font-size: 0.7rem;
+      color: rgba(203, 213, 225, 0.65);
+      letter-spacing: 1px;
+      margin-top: 3px;
+    }
+
+    /* Floating Top-Right Telemetry */
+    .telemetry {
+      position: fixed;
+      top: 20px;
+      right: 24px;
+      background: rgba(8, 12, 22, 0.55);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.7rem;
+      color: #94a3b8;
       display: flex;
-      flex-direction: column;
-      gap: 10px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
+      gap: 14px;
+      z-index: 10;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
     }
 
-    .row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
+    .telemetry strong {
+      color: #38bdf8;
     }
 
-    .label {
-      font-size: 0.72rem;
-      color: var(--muted);
-      text-transform: uppercase;
-      font-weight: bold;
-    }
-
-    /* Materials Grid */
-    .materials {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
-      gap: 6px;
-      width: 100%;
-    }
-
-    .mat-btn {
-      padding: 8px 4px;
-      border-radius: 6px;
-      font-size: 0.74rem;
-      font-weight: bold;
-      border: 1px solid var(--border);
-      background: #161b22;
-      color: var(--text);
-      cursor: pointer;
-      transition: 0.1s;
-      text-align: center;
-    }
-
-    .mat-btn:hover { border-color: var(--cyan); }
-    .mat-btn.active { border-color: #fff; box-shadow: 0 0 8px rgba(255,255,255,0.15); }
-
-    /* Colors and states for buttons */
-    .mat-btn[data-mat="sand"].active { background: #e0ae62; color: #000; }
-    .mat-btn[data-mat="water"].active { background: #3b82f6; color: #fff; }
-    .mat-btn[data-mat="fire"].active { background: #ef4444; color: #fff; }
-    .mat-btn[data-mat="lava"].active { background: #f97316; color: #fff; }
-    .mat-btn[data-mat="acid"].active { background: #84cc16; color: #000; }
-    .mat-btn[data-mat="gunpowder"].active { background: #52525b; color: #fff; }
-    .mat-btn[data-mat="wall"].active { background: #71717a; color: #fff; }
-    .mat-btn[data-mat="eraser"].active { background: #e11d48; color: #fff; }
-
-    /* Size selector */
-    .brush-controls {
+    /* Bottom Floating Dock */
+    .dock {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(8, 12, 22, 0.65);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 10px 14px;
       display: flex;
       align-items: center;
       gap: 8px;
-    }
-
-    .size-btn {
-      width: 28px;
-      height: 28px;
-      border-radius: 4px;
-      border: 1px solid var(--border);
-      background: #161b22;
-      color: var(--text);
-      cursor: pointer;
-      font-size: 0.72rem;
-      display: flex;
-      align-items: center;
+      flex-wrap: wrap;
       justify-content: center;
+      max-width: 94vw;
+      z-index: 10;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+      transition: opacity 0.3s ease, transform 0.3s ease;
     }
 
-    .size-btn.active {
-      border-color: var(--cyan);
-      color: var(--cyan);
+    .btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+      padding: 7px 13px;
+      border-radius: 10px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      cursor: pointer;
+      transition: all 0.2s ease;
     }
 
-    /* Simulation Stats overlay */
-    .stats-overlay {
-      position: absolute;
-      top: 10px;
-      left: 10px;
-      background: rgba(14, 18, 26, 0.85);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 6px 10px;
-      font-size: 0.68rem;
-      color: #94a3b8;
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      transform: translateY(-1px);
+    }
+
+    .btn.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(168, 85, 247, 0.25));
+      border-color: #38bdf8;
+      color: #fff;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.3);
+    }
+
+    .btn-blast {
+      background: linear-gradient(135deg, #f43f5e, #f97316);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    .btn-blast:hover {
+      box-shadow: 0 0 20px rgba(244, 63, 94, 0.5);
+    }
+
+    .divider {
+      width: 1px;
+      height: 20px;
+      background: rgba(255, 255, 255, 0.12);
+      margin: 0 4px;
+    }
+
+    .hidden-hud .hud-top,
+    .hidden-hud .telemetry,
+    .hidden-hud .dock {
+      opacity: 0;
       pointer-events: none;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      backdrop-filter: blur(4px);
     }
-
-    .stats-overlay span strong { color: #fff; }
-
-    footer {
-      text-align: center;
-      font-size: 0.74rem;
-      color: var(--muted);
-      padding: 10px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: var(--surface);
-    }
-    footer strong { color: var(--cyan); }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <div class="brand">
-        <h1>PHENO SAND // VFX PHYSICS</h1>
-        <span>Pixel Physics Sandbox • Particle Engine • Pheno Studio</span>
-      </div>
-      <div>
-        <button class="btn" onclick="clearCanvas()">RESET</button>
-      </div>
-    </header>
+  <canvas id="canvas"></canvas>
 
-    <div class="viewport">
-      <canvas id="sandCanvas"></canvas>
-      <div class="stats-overlay">
-        <span>Active Particles: <strong id="pCount">0</strong></span>
-        <span>Render Engine: <strong>60 FPS</strong></span>
-        <span>Physics Scale: <strong>160x120</strong></span>
-      </div>
-    </div>
+  <div class="hud-top">
+    <h1>PHENO VORTEX // VFX ENGINE</h1>
+    <p>REAL-TIME GRAVITY & FLUID PARTICLE SHADER • PHENO STUDIO</p>
+  </div>
 
-    <div class="control-hud">
-      <div class="row">
-        <span class="label">Choose Material / Element</span>
-        <div class="brush-controls">
-          <span class="label" style="margin-right: 6px;">Brush Size:</span>
-          <button class="size-btn" onclick="setBrush(1)" id="b1">S</button>
-          <button class="size-btn active" onclick="setBrush(3)" id="b3">M</button>
-          <button class="size-btn" onclick="setBrush(6)" id="b6">L</button>
-        </div>
-      </div>
+  <div class="telemetry">
+    <span>PARTICLES: <strong id="tCount">2600</strong></span>
+    <span>FPS: <strong id="tFps">60</strong></span>
+    <span>MODE: <strong id="tMode">BLACK HOLE</strong></span>
+  </div>
 
-      <div class="materials">
-        <button class="mat-btn active" data-mat="sand" onclick="setMat('sand')">🌾 SAND</button>
-        <button class="mat-btn" data-mat="water" onclick="setMat('water')">💧 WATER</button>
-        <button class="mat-btn" data-mat="fire" onclick="setMat('fire')">🔥 FIRE</button>
-        <button class="mat-btn" data-mat="lava" onclick="setMat('lava')">🌋 LAVA</button>
-        <button class="mat-btn" data-mat="acid" onclick="setMat('acid')">🧪 ACID</button>
-        <button class="mat-btn" data-mat="gunpowder" onclick="setMat('gunpowder')">💣 POWDER</button>
-        <button class="mat-btn" data-mat="wall" onclick="setMat('wall')">🧱 WALL</button>
-        <button class="mat-btn" data-mat="eraser" onclick="setMat('eraser')">🧽 ERASER</button>
-      </div>
-    </div>
-
-    <footer>
-      Click & Drag on Sandbox to simulate physics • Built by <strong>Pheno Studio</strong>
-    </footer>
+  <div class="dock">
+    <button class="btn active" onclick="setMode('blackhole', this)">BLACK HOLE</button>
+    <button class="btn" onclick="setMode('cyber', this)">CYBER FLUID</button>
+    <button class="btn" onclick="setMode('supernova', this)">SUPERNOVA</button>
+    <button class="btn" onclick="setMode('aurora', this)">AURORA</button>
+    <div class="divider"></div>
+    <button class="btn btn-blast" onclick="triggerShockwave()">SHOCKWAVE [SPACE]</button>
+    <button class="btn" id="autoBtn" onclick="toggleAuto()">AUTO: ON</button>
   </div>
 
   <script>
-    const canvas = document.getElementById("sandCanvas");
-    const ctx = canvas.getContext("2d");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d", { alpha: false });
 
-    // Grid size (Low res makes it pixel-art and hyper-performing)
-    const WIDTH = 160;
-    const HEIGHT = 120;
-    canvas.width = WIDTH;
-    canvas.height = HEIGHT;
+    let W, H, DPR;
+    const COUNT = 2600;
 
-    let grid = Array(WIDTH).fill(null).map(() => Array(HEIGHT).fill(0));
-    let nextGrid = Array(WIDTH).fill(null).map(() => Array(HEIGHT).fill(0));
+    // High-speed typed arrays for 60fps silky performance
+    const px = new Float32Array(COUNT);
+    const py = new Float32Array(COUNT);
+    const vx = new Float32Array(COUNT);
+    const vy = new Float32Array(COUNT);
+    const prevX = new Float32Array(COUNT);
+    const prevY = new Float32Array(COUNT);
+    const colorIdx = new Uint8Array(COUNT);
+    const sizeArr = new Float32Array(COUNT);
 
-    // Materials IDs
-    const AIR = 0;
-    const SAND = 1;
-    const WATER = 2;
-    const FIRE = 3;
-    const LAVA = 4;
-    const ACID = 5;
-    const GUNPOWDER = 6;
-    const WALL = 7;
-    const STONE = 8;
-    const SMOKE = 9;
-
-    // Palette Colors
-    const palette = {
-      [AIR]: [0, 0, 0],
-      [SAND]: [224, 174, 98],
-      [WATER]: [59, 130, 246],
-      [FIRE]: [239, 68, 68],
-      [LAVA]: [249, 115, 22],
-      [ACID]: [132, 204, 22],
-      [GUNPOWDER]: [82, 82, 91],
-      [WALL]: [113, 113, 122],
-      [STONE]: [100, 116, 139],
-      [SMOKE]: [40, 40, 40]
+    const palettes = {
+      blackhole: ["#38bdf8", "#818cf8", "#c084fc", "#f472b6", "#ffffff"],
+      cyber:     ["#00f5d4", "#00bbf9", "#9b5de5", "#f15bb5", "#fee440"],
+      supernova: ["#ff4d00", "#ff8800", "#ffbe0b", "#ff006e", "#ffffff"],
+      aurora:    ["#10b981", "#06b6d4", "#3b82f6", "#8b5cf6", "#a7f3d0"]
     };
 
-    let activeMat = "sand";
-    let activeMatID = SAND;
-    let brushSize = 3;
-    let isDrawing = false;
+    let currentMode = "blackhole";
+    let autoOrbit = true;
+    let isPointerDown = false;
+    let pointer = { x: 0, y: 0 };
+    let time = 0;
 
-    function setMat(type) {
-      activeMat = type;
-      document.querySelectorAll(".mat-btn").forEach(b => b.classList.remove("active"));
-      document.querySelector(`.mat-btn[data-mat="${type}"]`).classList.add("active");
+    // Shockwave visual ring
+    let shockwaves = [];
 
-      switch(type) {
-        case "sand": activeMatID = SAND; break;
-        case "water": activeMatID = WATER; break;
-        case "fire": activeMatID = FIRE; break;
-        case "lava": activeMatID = LAVA; break;
-        case "acid": activeMatID = ACID; break;
-        case "gunpowder": activeMatID = GUNPOWDER; break;
-        case "wall": activeMatID = WALL; break;
-        case "eraser": activeMatID = AIR; break;
+    function resize() {
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = W * DPR;
+      canvas.height = H * DPR;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      pointer.x = W / 2;
+      pointer.y = H / 2;
+    }
+
+    function initParticles() {
+      for (let i = 0; i < COUNT; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const radius = Math.random() * Math.min(W, H) * 0.48 + 20;
+        px[i] = W / 2 + Math.cos(angle) * radius;
+        py[i] = H / 2 + Math.sin(angle) * radius;
+        prevX[i] = px[i];
+        prevY[i] = py[i];
+        vx[i] = -Math.sin(angle) * (Math.random() * 2 + 0.5);
+        vy[i] = Math.cos(angle) * (Math.random() * 2 + 0.5);
+        colorIdx[i] = i % 5;
+        sizeArr[i] = Math.random() * 1.4 + 0.6;
       }
     }
 
-    function setBrush(size) {
-      brushSize = size;
-      document.querySelectorAll(".size-btn").forEach(b => b.classList.remove("active"));
-      document.getElementById(`b${size}`).classList.add("active");
+    function setMode(mode, btn) {
+      currentMode = mode;
+      document.querySelectorAll(".dock .btn:not(.btn-blast):not(#autoBtn)").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      document.getElementById("tMode").textContent = mode.toUpperCase();
+      triggerShockwave(W / 2, H / 2, 16);
     }
 
-    function clearCanvas() {
-      grid = Array(WIDTH).fill(null).map(() => Array(HEIGHT).fill(0));
+    function toggleAuto() {
+      autoOrbit = !autoOrbit;
+      document.getElementById("autoBtn").textContent = autoOrbit ? "AUTO: ON" : "AUTO: OFF";
     }
 
-    // Input handlers
-    function getMousePos(e) {
-      const rect = canvas.getBoundingClientRect();
-      let clientX, clientY;
-      if (e.touches && e.touches.length > 0) {
-        clientX = e.touches[0].clientX;
-        clientY = e.touches[0].clientY;
-      } else {
-        clientX = e.clientX;
-        clientY = e.clientY;
+    function triggerShockwave(cx = pointer.x, cy = pointer.y, power = 26) {
+      shockwaves.push({ x: cx, y: cy, r: 10, alpha: 0.9 });
+      for (let i = 0; i < COUNT; i++) {
+        const dx = px[i] - cx;
+        const dy = py[i] - cy;
+        const dist = Math.sqrt(dx * dx + dy * dy) + 1;
+        const force = (power * 120) / (dist + 40);
+        vx[i] += (dx / dist) * force + (Math.random() - 0.5) * 1.5;
+        vy[i] += (dy / dist) * force + (Math.random() - 0.5) * 1.5;
       }
-      return {
-        x: Math.floor(((clientX - rect.left) / rect.width) * WIDTH),
-        y: Math.floor(((clientY - rect.top) / rect.height) * HEIGHT)
-      };
     }
 
-    function drawParticles(e) {
-      if (!isDrawing) return;
-      const { x, y } = getMousePos(e);
-      for (let dx = -brushSize; dx <= brushSize; dx++) {
-        for (let dy = -brushSize; dy <= brushSize; dy++) {
-          if (dx * dx + dy * dy <= brushSize * brushSize) {
-            const nx = x + dx;
-            const ny = y + dy;
-            if (nx >= 0 && nx < WIDTH && ny >= 0 && ny < HEIGHT) {
-              if (activeMatID === AIR || grid[nx][ny] !== WALL) {
-                grid[nx][ny] = activeMatID;
-              }
-            }
+    // Pointer Events
+    window.addEventListener("mousemove", e => {
+      autoOrbit = false;
+      document.getElementById("autoBtn").textContent = "AUTO: OFF";
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+    });
+
+    window.addEventListener("mousedown", e => {
+      if (e.target.tagName === "BUTTON") return;
+      isPointerDown = true;
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+    });
+
+    window.addEventListener("mouseup", () => { isPointerDown = false; });
+    window.addEventListener("dblclick", e => {
+      if (e.target.tagName === "BUTTON") return;
+      triggerShockwave(e.clientX, e.clientY, 30);
+    });
+
+    window.addEventListener("touchstart", e => {
+      if (e.target.tagName === "BUTTON") return;
+      autoOrbit = false;
+      isPointerDown = true;
+      pointer.x = e.touches[0].clientX;
+      pointer.y = e.touches[0].clientY;
+    }, { passive: true });
+
+    window.addEventListener("touchmove", e => {
+      pointer.x = e.touches[0].clientX;
+      pointer.y = e.touches[0].clientY;
+    }, { passive: true });
+
+    window.addEventListener("touchend", () => { isPointerDown = false; });
+
+    window.addEventListener("keydown", e => {
+      if (e.code === "Space") {
+        e.preventDefault();
+        triggerShockwave();
+      } else if (e.key.toLowerCase() === "h") {
+        document.body.classList.toggle("hidden-hud");
+      }
+    });
+
+    window.addEventListener("resize", () => {
+      resize();
+      initParticles();
+    });
+
+    // FPS Counter
+    let frames = 0, lastFpsTime = performance.now();
+
+    function animate() {
+      time += 0.012;
+
+      // Auto cinematic attractor motion
+      if (autoOrbit) {
+        pointer.x = W / 2 + Math.cos(time * 0.9) * (W * 0.2);
+        pointer.y = H / 2 + Math.sin(time * 1.3) * (H * 0.16);
+      }
+
+      // Silky motion-blur trail fade
+      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = currentMode === "cyber" ? "rgba(2, 3, 8, 0.10)" : "rgba(2, 3, 7, 0.14)";
+      ctx.fillRect(0, 0, W, H);
+
+      // Additive neon glow blending
+      ctx.globalCompositeOperation = "lighter";
+
+      const colors = palettes[currentMode];
+      const tx = pointer.x;
+      const ty = pointer.y;
+
+      // Draw core singularity glow in Black Hole / Supernova mode
+      if (currentMode === "blackhole" || currentMode === "supernova") {
+        const grad = ctx.createRadialGradient(tx, ty, 2, tx, ty, isPointerDown ? 130 : 85);
+        grad.addColorStop(0, currentMode === "supernova" ? "rgba(255, 190, 11, 0.25)" : "rgba(192, 132, 252, 0.22)");
+        grad.addColorStop(0.5, currentMode === "supernova" ? "rgba(255, 77, 0, 0.08)" : "rgba(56, 189, 248, 0.08)");
+        grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(tx, ty, isPointerDown ? 130 : 85, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Batch draw by color for ultra-high FPS
+      for (let c = 0; c < 5; c++) {
+        ctx.strokeStyle = colors[c];
+        ctx.beginPath();
+
+        for (let i = c; i < COUNT; i += 5) {
+          prevX[i] = px[i];
+          prevY[i] = py[i];
+
+          const dx = tx - px[i];
+          const dy = ty - py[i];
+          const distSq = dx * dx + dy * dy + 120;
+          const dist = Math.sqrt(distSq);
+
+          if (currentMode === "blackhole") {
+            const pull = (isPointerDown ? 1100 : 520) / distSq;
+            const swirl = (isPointerDown ? 3.2 : 1.9) / Math.sqrt(dist);
+            vx[i] += dx * pull - dy * swirl * 0.15;
+            vy[i] += dy * pull + dx * swirl * 0.15;
+            vx[i] *= 0.975;
+            vy[i] *= 0.975;
+          } else if (currentMode === "cyber") {
+            const angle = Math.sin(px[i] * 0.004 + time) * Math.cos(py[i] * 0.004 - time) * Math.PI * 2;
+            vx[i] += Math.cos(angle) * 0.28 + (dx / dist) * (isPointerDown ? 0.9 : 0.14);
+            vy[i] += Math.sin(angle) * 0.28 + (dy / dist) * (isPointerDown ? 0.9 : 0.14);
+            vx[i] *= 0.95;
+            vy[i] *= 0.95;
+          } else if (currentMode === "supernova") {
+            const pull = (isPointerDown ? -800 : 400) / distSq;
+            const wave = Math.sin(dist * 0.03 - time * 4) * 0.25;
+            vx[i] += dx * pull + (dx / dist) * wave - (dy / dist) * 0.22;
+            vy[i] += dy * pull + (dy / dist) * wave + (dx / dist) * 0.22;
+            vx[i] *= 0.965;
+            vy[i] *= 0.965;
+          } else if (currentMode === "aurora") {
+            const flow = Math.sin(py[i] * 0.006 + time * 1.5) * 0.45;
+            vx[i] += flow + (dx / dist) * (isPointerDown ? 0.8 : 0.08);
+            vy[i] += Math.cos(px[i] * 0.005 - time) * 0.35 + (dy / dist) * (isPointerDown ? 0.8 : 0.08);
+            vx[i] *= 0.96;
+            vy[i] *= 0.96;
           }
+
+          px[i] += vx[i];
+          py[i] += vy[i];
+
+          // Seamless screen wrap
+          if (px[i] < 0) { px[i] = W; prevX[i] = W; }
+          else if (px[i] > W) { px[i] = 0; prevX[i] = 0; }
+          if (py[i] < 0) { py[i] = H; prevY[i] = H; }
+          else if (py[i] > H) { py[i] = 0; prevY[i] = 0; }
+
+          ctx.moveTo(prevX[i], prevY[i]);
+          ctx.lineTo(px[i], py[i]);
         }
+
+        ctx.lineWidth = c === 4 ? 1.8 : 1.2;
+        ctx.stroke();
       }
+
+      // Render expanding shockwave rings
+      for (let s = shockwaves.length - 1; s >= 0; s--) {
+        const sw = shockwaves[s];
+        sw.r += 16;
+        sw.alpha *= 0.91;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${sw.alpha})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+        ctx.stroke();
+        if (sw.alpha < 0.02) shockwaves.splice(s, 1);
+      }
+
+      // Update FPS display
+      frames++;
+      const now = performance.now();
+      if (now - lastFpsTime >= 500) {
+        document.getElementById("tFps").textContent = Math.round((frames * 1000) / (now - lastFpsTime));
+        frames = 0;
+        lastFpsTime = now;
+      }
+
+      requestAnimationFrame(animate);
     }
 
-    canvas.addEventListener("mousedown", (e) => { isDrawing = true; drawParticles(e); });
-    canvas.addEventListener("mousemove", drawParticles);
-    window.addEventListener("mouseup", () => isDrawing = false);
-
-    canvas.addEventListener("touchstart", (e) => { isDrawing = true; drawParticles(e); e.preventDefault(); }, { passive: false });
-    canvas.addEventListener("touchmove", (e) => { drawParticles(e); e.preventDefault(); }, { passive: false });
-    window.addEventListener("touchend", () => isDrawing = false);
-
-    // Main Physics Logic loop (Runs on every frame)
-    function updatePhysics() {
-      // Clear buffer
-      for (let x = 0; x < WIDTH; x++) {
-        for (let y = 0; y < HEIGHT; y++) {
-          nextGrid[x][y] = grid[x][y];
-        }
-      }
-
-      // Check physics from bottom to top so falls happen correctly
-      for (let y = HEIGHT - 1; y >= 0; y--) {
-        for (let x = 0; x < WIDTH; x++) {
-          const mat = grid[x][y];
-          if (mat === AIR || mat === WALL || mat === STONE) continue;
-
-          // 1. GRAVITY / PHYSICS FOR SAND (FALLING)
-          if (mat === SAND) {
-            if (y < HEIGHT - 1 && grid[x][y+1] === AIR) {
-              nextGrid[x][y] = AIR;
-              nextGrid[x][y+1] = SAND;
-            } else if (y < HEIGHT - 1 && x > 0 && grid[x-1][y+1] === AIR && Math.random() < 0.5) {
-              nextGrid[x][y] = AIR;
-              nextGrid[x-1][y+1] = SAND;
-            } else if (y < HEIGHT - 1 && x < WIDTH - 1 && grid[x+1][y+1] === AIR) {
-              nextGrid[x][y] = AIR;
-              nextGrid[x+1][y+1] = SAND;
-            } else if (y < HEIGHT - 1 && grid[x][y+1] === WATER) { // Sink in water
-              nextGrid[x][y] = WATER;
-              nextGrid[x][y+1] = SAND;
-            }
-          }
-
-          // 2. WATER
-          else if (mat === WATER) {
-            if (y < HEIGHT - 1 && grid[x][y+1] === AIR) {
-              nextGrid[x][y] = AIR;
-              nextGrid[x][y+1] = WATER;
-            } else if (y < HEIGHT - 1 && x > 0 && grid[x-1][y+1] === AIR) {
-              nextGrid[x][y] = AIR;
-              nextGrid[x-1][y+1] = WATER;
-            } else if (y < HEIGHT - 1 && x < WIDTH - 1 && grid[x+1][y+1] === AIR) {
-              nextGrid[x][y] = AIR;
-              nextGrid[x+1][y+1] = WATER;
-            } else if (x > 0 && grid[x-1][y] === AIR && Math.random() < 0.8) { // Left spreading
-              nextGrid[x][y] = AIR;
-              nextGrid[x-1][y] = WATER;
-            } else if (x < WIDTH - 1 && grid[x+1][y] === AIR) { // Right spreading
-              nextGrid[x][y] = AIR;
-              nextGrid[x+1][y] = WATER;
-            }
-          }
-
-          // 3. GUNPOWDER
-          else if (mat === GUNPOWDER) {
-            if (y < HEIGHT - 1 && grid[x][y+1] === AIR) {
-              nextGrid[x][y] = AIR;
-              nextGrid[x][y+1] = GUNPOWDER;
-            } else if (y < HEIGHT - 1 && x > 0 && grid[x-1][y+1] === AIR && Math.random() < 0.3) {
-              nextGrid[x][y] = AIR;
-              nextGrid[x-1][y+1] = GUNPOWDER;
-            } else if (y < HEIGHT - 1 && x < WIDTH - 1 && grid[x+1][y+1] === AIR) {
-              nextGrid[x][y] = AIR;
-              nextGrid[x+1][y+1] = GUNPOWDER;
-            }
-          }
-
-          // 4. LAVA
-          else if (mat === LAVA) {
-            // Falls slower
-            if (y < HEIGHT - 1 && (grid[x][y+1] === AIR || grid[x][y+1] === WATER)) {
-              if (grid[x][y+1] === WATER) { // Lava meets Water -> Obsidian/Stone & smoke
-                nextGrid[x][y] = SMOKE;
-                nextGrid[x][y+1] = STONE;
-              } else {
-                nextGrid[x][y] = AIR;
-                nextGrid[x][y+1] = LAVA;
-              }
-            } else if (y < HEIGHT - 1 && x > 0 && grid[x-1][y+1] === AIR && Math.random() < 0.2) {
-              nextGrid[x][y] = AIR;
-              nextGrid[x-1][y+1] = LAVA;
-            } else if (y < HEIGHT - 1 && x < WIDTH - 1 && grid[x+1][y+1] === AIR) {
-              nextGrid[x][y] = AIR;
-              nextGrid[x+1][y+1] = LAVA;
-            } else if (x > 0 && grid[x-1][y] === AIR && Math.random() < 0.3) {
-              nextGrid[x][y] = AIR;
-              nextGrid[x-1][y] = LAVA;
-            } else if (x < WIDTH - 1 && grid[x+1][y] === AIR) {
-              nextGrid[x][y] = AIR;
-              nextGrid[x+1][y] = LAVA;
-            }
-
-            // Ignite adjacent Powder & burn others
-            for (let dx = -1; dx <= 1; dx++) {
-              for (let dy = -1; dy <= 1; dy++) {
-                const nx = x + dx, ny = y + dy;
-                if (nx >= 0 && nx < WIDTH && ny >= 0 && ny < HEIGHT) {
-                  if (grid[nx][ny] === GUNPOWDER) {
-                    nextGrid[nx][ny] = FIRE;
-                  }
-                }
-              }
-            }
-          }
-
-          // 5. FIRE (Spreads & dissipates)
-          else if (mat === FIRE) {
-            if (Math.random() < 0.15) { // Dissipates to air or smoke
-              nextGrid[x][y] = Math.random() < 0.4 ? SMOKE : AIR;
-            } else {
-              // Drift upwards/sideways
-              let dy = -1;
-              let dx = Math.floor(Math.random() * 3) - 1;
-              let nx = x + dx, ny = y + dy;
-              if (nx >= 0 && nx < WIDTH && ny >= 0 && ny < HEIGHT) {
-                if (grid[nx][ny] === AIR) {
-                  nextGrid[x][y] = AIR;
-                  nextGrid[nx][ny] = FIRE;
-                } else if (grid[nx][ny] === GUNPOWDER) {
-                  nextGrid[nx][ny] = FIRE; // Trigger Explosion
-                } else if (grid[nx][ny] === WATER) {
-                  nextGrid[x][y] = SMOKE; // Extinguished
-                }
-              }
-            }
-          }
-
-          // 6. ACID (Corrosive & Melts particles)
-          else if (mat === ACID) {
-            if (y < HEIGHT - 1 && grid[x][y+1] === AIR) {
-              nextGrid[x][y] = AIR;
-              nextGrid[x][y+1] = ACID;
-            } else if (y < HEIGHT - 1 && grid[x][y+1] !== AIR && grid[x][y+1] !== ACID) { // Corrode downward
-              nextGrid[x][y] = SMOKE;
-              nextGrid[x][y+1] = AIR;
-            } else if (x > 0 && grid[x-1][y] !== AIR && grid[x-1][y] !== ACID && Math.random() < 0.3) { // Left corrosion
-              nextGrid[x][y] = AIR;
-              nextGrid[x-1][y] = AIR;
-            } else if (x < WIDTH - 1 && grid[x+1][y] !== AIR && grid[x+1][y] !== ACID && Math.random() < 0.3) { // Right corrosion
-              nextGrid[x][y] = AIR;
-              nextGrid[x+1][y] = AIR;
-            } else if (x > 0 && grid[x-1][y+1] === AIR) {
-              nextGrid[x][y] = AIR;
-              nextGrid[x-1][y+1] = ACID;
-            } else if (x < WIDTH - 1 && grid[x+1][y+1] === AIR) {
-              nextGrid[x][y] = AIR;
-              nextGrid[x+1][y+1] = ACID;
-            }
-          }
-
-          // 7. SMOKE (Rise up & Fade)
-          else if (mat === SMOKE) {
-            if (Math.random() < 0.08) {
-              nextGrid[x][y] = AIR;
-            } else {
-              let dy = -1;
-              let dx = Math.floor(Math.random() * 3) - 1;
-              let nx = x + dx, ny = y + dy;
-              if (nx >= 0 && nx < WIDTH && ny >= 0 && ny < HEIGHT && grid[nx][ny] === AIR) {
-                nextGrid[x][y] = AIR;
-                nextGrid[nx][ny] = SMOKE;
-              }
-            }
-          }
-        }
-      }
-
-      // Swap grid with buffer
-      for (let x = 0; x < WIDTH; x++) {
-        for (let y = 0; y < HEIGHT; y++) {
-          grid[x][y] = nextGrid[x][y];
-        }
-      }
-    }
-
-    // Canvas Render Loop
-    function render() {
-      updatePhysics();
-
-      const imgData = ctx.createImageData(WIDTH, HEIGHT);
-      const data = imgData.data;
-      let particleCount = 0;
-
-      for (let y = 0; y < HEIGHT; y++) {
-        for (let x = 0; x < WIDTH; x++) {
-          const mat = grid[x][y];
-          const color = palette[mat];
-          const idx = (y * WIDTH + x) * 4;
-
-          data[idx] = color[0];
-          data[idx+1] = color[1];
-          data[idx+2] = color[2];
-          data[idx+3] = mat === AIR ? 0 : 255; // Transparency for empty space
-
-          if (mat !== AIR) particleCount++;
-        }
-      }
-
-      ctx.clearRect(0, 0, WIDTH, HEIGHT);
-      ctx.putImageData(imgData, 0, 0);
-      document.getElementById("pCount").textContent = particleCount;
-
-      requestAnimationFrame(render);
-    }
-
-    // Auto sandbox init state (Preset Wall Border & Lava pour)
-    for (let x = 10; x < WIDTH - 10; x++) {
-      grid[x][HEIGHT - 10] = WALL;
-    }
-    grid[50][HEIGHT - 25] = WALL;
-    grid[110][HEIGHT - 45] = WALL;
-
-    render();
+    resize();
+    initParticles();
+    animate();
   </script>
 </body>
 </html>
